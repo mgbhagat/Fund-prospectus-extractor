@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>window.XLSX_LOCAL = "xlsx.full.min.js";</script>
+<title>Prospectus Dealing Terms</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#F6F6F3; --surface:#FFFFFF; --sunk:#EFEFEA;
+  --ink:#1A1D24; --muted:#616877; --faint:#8C93A1;
+  --line:#E1E2E0; --line-soft:#EDEEEC;
+  --accent:#1E3A8A; --accent-soft:#E7ECF8;
+  --stated:#0B6B3A; --stated-soft:#E4F1E9;
+  --inherit:#8A6D1F; --inherit-soft:#F6EFDC;
+  --absent:#8C93A1; --absent-soft:#ECEDEF;
+  --sans:"Public Sans",system-ui,-apple-system,sans-serif;
+  --serif:"Source Serif 4",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --ground:#14161B; --surface:#1B1E25; --sunk:#21252D;
+  --ink:#E9EBEF; --muted:#9BA3B2; --faint:#767E8D;
+  --line:#2B303A; --line-soft:#23272F;
+  --accent:#8FAAF5; --accent-soft:#1D2538;
+  --stated:#5FD394; --stated-soft:#14291F;
+  --inherit:#D9B45C; --inherit-soft:#2A2314;
+  --absent:#767E8D; --absent-soft:#23262C;
+}}
+:root[data-theme="dark"]{
+  --ground:#14161B; --surface:#1B1E25; --sunk:#21252D;
+  --ink:#E9EBEF; --muted:#9BA3B2; --faint:#767E8D;
+  --line:#2B303A; --line-soft:#23272F;
+  --accent:#8FAAF5; --accent-soft:#1D2538;
+  --stated:#5FD394; --stated-soft:#14291F;
+  --inherit:#D9B45C; --inherit-soft:#2A2314;
+  --absent:#767E8D; --absent-soft:#23262C;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font-family:var(--sans);line-height:1.5;
+     -webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding:36px 24px 72px}
+h1,h2,h3{margin:0;text-wrap:balance}
+.eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:600}
+
+h1{font-family:var(--serif);font-size:32px;font-weight:600;letter-spacing:-.015em;margin-top:5px}
+.tagline{color:var(--muted);font-size:14.5px;margin:9px 0 0;max-width:62ch}
+.tagline b{color:var(--ink);font-weight:600}
+
+/* dropzone */
+.drop{margin-top:26px;border:1.5px dashed var(--line);background:var(--surface);border-radius:8px;
+      padding:38px 24px;text-align:center;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop h2{font-family:var(--serif);font-size:19px;font-weight:600}
+.drop p{color:var(--muted);font-size:13.5px;margin:7px 0 17px}
+.btn{font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;border:1px solid var(--accent);
+     background:var(--accent);color:var(--surface);padding:10px 22px;border-radius:6px}
+:root[data-theme="dark"] .btn,:root:not([data-theme="light"]) .btn{color:#14161B}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .btn{color:#fff}}
+.btn.quiet{background:transparent;color:var(--accent);font-weight:500}
+.btn:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.privacy{margin-top:14px;font-size:12px;color:var(--faint)}
+
+/* folder / batch */
+.drop .hint{max-width:58ch;margin:14px auto 0;font-size:12.5px;color:var(--muted)}
+.btn.quiet{color:var(--accent)!important}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#mx{display:none;margin-top:30px}
+#mx.on{display:block}
+.mxbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.mxbar .btn{padding:8px 16px;font-size:13px}
+.mxnote{font-size:12.5px;color:var(--muted)}
+#mxtable tr.pros td{background:var(--sunk);font-weight:600;border-top:1px solid var(--line)}
+#mxtable tr.pros td.pa{font-family:var(--serif);font-size:15px}
+#mxtable tr.pros .file{display:block;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--faint)}
+#mxtable tr.pros.bad td{color:var(--inherit)}
+#mxtable td.fb{font-weight:500;min-width:200px}
+#mxtable td.mv{font-family:var(--mono);font-size:12.5px;min-width:140px}
+#mxtable td.mv.ns{color:var(--faint)}
+#mxtable td.mv .lvl{display:block;font-size:10.5px;color:var(--stated);margin-top:2px}
+#mxtable td.pa{min-width:180px}
+
+/* progress */
+#status{display:none;margin-top:22px;background:var(--surface);border:1px solid var(--line);
+        border-radius:8px;padding:16px 18px;font-size:13.5px;color:var(--muted)}
+#status.on{display:block}
+.track{height:4px;background:var(--sunk);border-radius:2px;margin-top:11px;overflow:hidden}
+.fill{height:100%;background:var(--accent);width:0%;transition:width .18s}
+
+/* results */
+#out{display:none;margin-top:30px}
+#out.on{display:block}
+.ident{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:19px 21px}
+.ident h2{font-family:var(--serif);font-size:22px;font-weight:600;line-height:1.25}
+.meta{display:flex;flex-wrap:wrap;gap:7px 20px;margin-top:11px;font-size:12.5px;color:var(--muted);
+      font-family:var(--mono)}
+.meta span b{color:var(--ink);font-weight:500}
+
+.headline{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;justify-content:space-between;
+          margin:30px 0 12px}
+.headline h3{font-family:var(--serif);font-size:19px;font-weight:600}
+.headline .count{font-size:12.5px;color:var(--muted);font-family:var(--mono)}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);
+   font-weight:600;padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap;
+   background:var(--sunk)}
+td{padding:11px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+td.fund{font-weight:500;min-width:220px}
+td.val{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.pg{font-family:var(--mono);color:var(--muted);text-align:right;white-space:nowrap}
+.tag{display:inline-block;font-size:10.5px;font-family:var(--mono);letter-spacing:.03em;
+     padding:2.5px 7px;border-radius:3px;white-space:nowrap}
+.tag.stated{background:var(--stated-soft);color:var(--stated)}
+.tag.inherit{background:var(--inherit-soft);color:var(--inherit)}
+.tag.absent{background:var(--absent-soft);color:var(--absent)}
+th .sub{display:block;font-weight:400;letter-spacing:.02em;text-transform:none;font-size:10px;
+        color:var(--faint);margin-top:2px}
+td.v{min-width:150px}
+.v .value{font-family:var(--mono);font-size:12.5px;line-height:1.45}
+.v .none{color:var(--faint);font-family:var(--mono)}
+.v .tag{margin-top:5px}
+.v .gen{margin-top:4px;font-size:11.5px;color:var(--muted)}
+.v .gen .pg{margin-left:2px}
+.v .pg{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-left:6px}
+details{margin-top:7px}
+summary{cursor:pointer;font-size:12px;color:var(--accent);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";font-size:10px}
+details[open] summary::before{content:"▾ "}
+.qrow{margin-top:9px}
+.qlabel{display:block;font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);font-weight:600}
+blockquote{margin:5px 0 0;font-family:var(--mono);font-size:11.5px;line-height:1.6;
+           background:var(--sunk);border-left:2px solid var(--accent);padding:9px 11px;color:var(--ink)}
+
+.empty{padding:26px;text-align:center;color:var(--muted);font-size:13.5px}
+.err{margin-top:22px;background:var(--surface);border:1px solid var(--inherit);border-radius:8px;
+     padding:16px 18px;font-size:13.5px}
+.foot{margin-top:34px;font-size:12.5px;color:var(--faint);line-height:1.7;border-top:1px solid var(--line);
+      padding-top:16px}
+.foot code{font-family:var(--mono);font-size:11.5px}
+</style>
+
+<div class="wrap">
+  <div class="eyebrow">Fund operations</div>
+  <h1>Prospectus Dealing Terms</h1>
+  <p class="tagline">Open a prospectus and read the dealing terms for every fund inside it &mdash; settlement period, dealing calendar and order cut-off.
+     Rules were derived from 14 sample prospectuses. <b>Nothing is sent anywhere</b> &mdash; the
+     PDF is read in this browser tab and no AI is involved.</p>
+
+  <div class="drop" id="drop">
+    <h2>Choose a prospectus, or a whole folder</h2>
+    <p>PDF only. Drag files or a folder here, or browse for them.</p>
+    <div class="btnrow">
+      <button class="btn" id="browse">Browse for PDF</button>
+      <button class="btn quiet" id="browsedir">Choose a folder of PDFs</button>
+    </div>
+    <p class="hint">A folder gives you one matrix of every prospectus and every sub-fund in it.
+      Your browser asks you to pick the folder, because a web page cannot read a typed path. Some browsers
+      word this as &ldquo;upload&rdquo;, but nothing leaves this device.</p>
+    <input type="file" id="file" accept="application/pdf,.pdf" multiple>
+    <input type="file" id="dir" webkitdirectory directory multiple>
+    <div class="privacy">The file never leaves this device.</div>
+  </div>
+
+  <div id="status"><span id="statustext">Reading&hellip;</span><div class="track"><div class="fill" id="fill"></div></div></div>
+  <div id="error" class="err" hidden></div>
+
+  <div id="out">
+    <div class="ident">
+      <div class="eyebrow">Prospectus</div>
+      <h2 id="p-title"></h2>
+      <div class="meta">
+        <span>file <b id="p-file"></b></span>
+        <span>pages <b id="p-pages"></b></span>
+        <span id="p-datewrap">dated <b id="p-date"></b></span>
+        <span>regime <b id="p-juris"></b></span>
+      </div>
+    </div>
+
+    <div class="headline">
+      <h3>Fund dealing terms</h3>
+      <span class="count" id="p-count"></span>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>Fund</th>
+          <th>Settlement period<span class="sub">redemption proceeds</span></th>
+          <th>Dealing calendar<span class="sub">when the fund deals</span></th>
+          <th>Order cut-off<span class="sub">deadline for same-day NAV</span></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <p class="foot" id="foot"></p>
+  </div>
+
+  <div id="mx">
+    <div class="headline">
+      <h3>Dealing terms matrix</h3>
+      <span class="count" id="mxcount"></span>
+    </div>
+    <div class="mxbar">
+      <button class="btn" id="dlxlsx" hidden>Download Excel</button>
+      <button class="btn quiet" id="dlcsv" hidden>Download CSV</button>
+      <button class="btn quiet" id="copytsv">Copy for Excel</button>
+      <span class="mxnote" id="mxnote"></span>
+    </div>
+    <div class="tablewrap">
+      <table id="mxtable">
+        <thead><tr><th>Prospectus</th><th>Fund</th><th>Settlement period</th><th>Dealing calendar</th><th>Order cut-off</th></tr></thead>
+        <tbody id="mxrows"></tbody>
+      </table>
+    </div>
+    <p class="foot">Each prospectus has a row of its own, with its funds below it. A small <em>fund-level</em> note marks
+      a value the document states for that fund rather than for the whole prospectus. To read the source sentences
+      for a prospectus, open that PDF on its own.</p>
+  </div>
+</div>
+
+<script src="pdf.min.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { var d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; };
+
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "pdf.worker.min.js";
+}
+
+/* Must match app/pdftext.mjs exactly, or the rules meet text they were not tested on. */
+function buildText(doc, onPage) {
+  var out = "", i = 1;
+  function next() {
+    if (i > doc.numPages) return Promise.resolve(out);
+    return doc.getPage(i).then(function (page) {
+      return page.getTextContent();
+    }).then(function (tc) {
+      var line = "";
+      for (var k = 0; k < tc.items.length; k++) {
+        var it = tc.items[k];
+        line += it.str;
+        if (it.hasEOL) line += "\n";
+        else if (!/\s$/.test(it.str)) line += " ";
+      }
+      out += "\n<<<PAGE " + i + ">>>\n" + line;
+      onPage(i, doc.numPages);
+      i++;
+      return next();
+    });
+  }
+  return next();
+}
+
+function show(el, on) { el.classList.toggle("on", !!on); }
+
+function basisTag(basis) {
+  // Order matters: a fund carved OUT of the general rule with no rule of its own
+  // has no value, so it must never wear the "fund-level" tag.
+  if (/excluded/i.test(basis)) return '<span class="tag absent" title="' + esc(basis) + '">carved out, no rule</span>';
+  if (/not stated/i.test(basis)) return '<span class="tag absent">not stated</span>';
+  if (/inherited/i.test(basis)) return '<span class="tag inherit">inherited</span>';
+  return '<span class="tag stated">fund-level</span>';
+}
+
+function cell(r) {
+  if (!r || !r.value) {
+    return '<td class="v"><span class="none">not stated</span>' +
+           (r && /excluded/i.test(r.basis) ? '<div>' + basisTag(r.basis) + '</div>' : '') + '</td>';
+  }
+  return '<td class="v"><span class="value">' + esc(r.value) + '</span>' +
+         '<div>' + basisTag(r.basis) +
+         (r.page ? '<span class="pg">p.' + r.page + '</span>' : '') + '</div>' +
+         (r.general ? '<div class="gen">prospectus-level rule: ' + esc(r.general.value) +
+           (r.general.page ? ' <span class="pg">p.' + r.general.page + '</span>' : '') + '</div>' : '') +
+         '</td>';
+}
+
+function quoteBlock(label, r) {
+  if (!r || !r.quote) return "";
+  return '<div class="qrow"><span class="qlabel">' + label +
+         (r.page ? ' &middot; p.' + r.page : '') + '</span><blockquote>' +
+         esc(r.quote) + '</blockquote></div>';
+}
+
+function renderRows(result) {
+  var byFund = {};
+  ["redemption", "calendar", "cutoff"].forEach(function (k) {
+    result[k].rows.forEach(function (r) {
+      (byFund[r.fund] = byFund[r.fund] || {})[k] = r;
+    });
+  });
+  var names = Object.keys(byFund);
+  if (!names.length) return '<tr><td colspan="4" class="empty">No funds identified.</td></tr>';
+
+  return names.map(function (name) {
+    var g = byFund[name];
+    var quotes = quoteBlock("Settlement", g.redemption) +
+                 quoteBlock("Dealing calendar", g.calendar) +
+                 quoteBlock("Cut-off", g.cutoff);
+    var det = quotes ? '<details><summary>show the sentences</summary>' + quotes + '</details>' : "";
+    return '<tr><td class="fund">' + esc(name) + det + '</td>' +
+      cell(g.redemption) + cell(g.calendar) + cell(g.cutoff) + '</tr>';
+  }).join("");
+}
+
+function render(name, numPages, result) {
+  var p = result.prospectus;
+  $("p-title").textContent = p.title || name.replace(/\.pdf$/i, "");
+  $("p-file").textContent = name;
+  $("p-pages").textContent = numPages;
+  if (p.date) { $("p-date").textContent = p.date; $("p-datewrap").hidden = false; }
+  else $("p-datewrap").hidden = true;
+  $("p-juris").textContent = p.jurisdiction;
+
+  var rows = result.redemption.rows;
+  var filled = ["redemption", "calendar", "cutoff"].reduce(function (n, k) {
+    return n + result[k].rows.filter(function (r) { return r.value; }).length;
+  }, 0);
+  $("p-count").textContent = rows.length + " fund" + (rows.length === 1 ? "" : "s") +
+    " / " + filled + " of " + (rows.length * 3) + " values found";
+  $("rows").innerHTML = renderRows(result);
+
+  $("foot").innerHTML = "Every value is quoted from the document &mdash; open <em>show the sentences</em> to read "
+    + "the wording it came from. <strong>Inherited</strong> means the fund is covered by a prospectus-level rule "
+    + "rather than a sentence naming it; <strong>fund-level</strong> means the document names that fund, or states it "
+    + "in that fund's own section. Where a fund-level value differs from the general rule, the general rule is shown under it. "
+    + "<strong>Not stated</strong> means this prospectus does not say, which for many documents is the correct "
+    + "answer &mdash; the figure then lives in the Statement of Additional Information or the local dealing guide.";
+  show($("out"), true);
+}
+
+/* Read one PDF and apply the rules. Shared by single-file and folder mode. */
+function readPdf(f, onPage) {
+  return f.arrayBuffer().then(function (buf) {
+    return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  }).then(function (doc) {
+    return buildText(doc, onPage).then(function (text) {
+      var out = { numPages: doc.numPages, result: window.SettlementEngine.analyse(text) };
+      doc.destroy();
+      return out;
+    });
+  });
+}
+
+var busy = false;
+function handle(f) {
+  if (!f || busy) return;
+  busy = true;
+  $("error").hidden = true;
+  show($("out"), false);
+  show($("mx"), false);
+  show($("status"), true);
+  $("statustext").textContent = "Reading " + f.name + "…";
+  $("fill").style.width = "2%";
+  readPdf(f, function (i, n) {
+    $("fill").style.width = Math.round(i / n * 100) + "%";
+    $("statustext").textContent = "Reading page " + i + " of " + n + "…";
+  }).then(function (r) {
+    busy = false;
+    render(f.name, r.numPages, r.result);
+    show($("status"), false);
+  }).catch(function (e) {
+    busy = false;
+    show($("status"), false);
+    $("error").hidden = false;
+    $("error").innerHTML = "<strong>Could not read that file.</strong> " + esc(e && e.message ? e.message : String(e)) +
+      "<br>If it is a scanned prospectus it has no text layer, and this tool cannot read it.";
+  });
+}
+
+/* ------------------------------------------------------------ folder mode */
+var FIELDS = ["redemption", "calendar", "cutoff"];
+var HEAD = ["Prospectus", "Fund", "Settlement period", "Dealing calendar", "Order cut-off"];
+var entries = [];   // one per PDF: {file, title, result | error}
+
+function pathOf(f) { return f.relPath || f.webkitRelativePath || f.name; }
+function isPdf(f) { return /\.pdf$/i.test(f.name); }
+
+/* The matrix as plain rows, in the requested layout: a prospectus row (name
+ * in A, B empty), then one row per fund (A empty, fund in B). The screen and
+ * every export are built from this, so they always agree. */
+function matrixRows() {
+  var rows = [];
+  entries.forEach(function (e) {
+    var name = e.title ? e.title + " (" + e.file + ")" : e.file;
+    if (e.error) { rows.push({ kind: "pros", bad: true, file: e.file, cells: [name, "", "Could not read this file: " + e.error, "", ""] }); return; }
+    if (!e.result) { rows.push({ kind: "pros", file: e.file, wait: true, cells: [name, "", "", "", ""] }); return; }
+    rows.push({ kind: "pros", title: e.title, file: e.file, cells: [name, "", "", "", ""] });
+    var byFund = {}, order = [];
+    FIELDS.forEach(function (k) {
+      e.result[k].rows.forEach(function (r) {
+        if (!byFund[r.fund]) { byFund[r.fund] = {}; order.push(r.fund); }
+        byFund[r.fund][k] = r;
+      });
+    });
+    order.forEach(function (fund) {
+      var g = byFund[fund];
+      rows.push({
+        kind: "fund",
+        cells: ["", fund].concat(FIELDS.map(function (k) { return g[k] && g[k].value ? g[k].value : "not stated"; })),
+        meta: FIELDS.map(function (k) { return g[k] || null; })
+      });
+    });
+  });
+  return rows;
+}
+
+function renderMatrix() {
+  var rows = matrixRows();
+  $("mxrows").innerHTML = rows.map(function (r) {
+    if (r.kind === "pros") {
+      var a = esc(r.title || r.file) + (r.title ? '<span class="file">' + esc(r.file) + '</span>' : "");
+      var msg = r.bad ? r.cells[2] : r.wait ? "waiting…" : "";
+      return '<tr class="pros' + (r.bad ? ' bad' : '') + '"><td class="pa">' + a + '</td><td></td>' +
+             '<td colspan="3">' + esc(msg) + '</td></tr>';
+    }
+    return '<tr><td></td><td class="fb">' + esc(r.cells[1]) + '</td>' + [0, 1, 2].map(function (i) {
+      var m = r.meta[i], ns = !m || !m.value;
+      var lvl = m && m.value && /fund level/i.test(m.basis)
+        ? '<span class="lvl">fund-level' + (m.general ? '; general rule ' + esc(m.general.value) : '') + '</span>' : '';
+      return '<td class="mv' + (ns ? ' ns' : '') + '">' + esc(r.cells[i + 2]) + lvl + '</td>';
+    }).join("") + '</tr>';
+  }).join("");
+  var done = entries.filter(function (e) { return e.result; }).length;
+  var funds = rows.filter(function (r) { return r.kind === "fund"; }).length;
+  var bad = entries.filter(function (e) { return e.error; }).length;
+  $("mxcount").textContent = done + " of " + entries.length + " prospectuses read / " +
+    funds + " fund" + (funds === 1 ? "" : "s") + (bad ? " / " + bad + " unreadable" : "");
+}
+
+function handleMany(files, fromFolder) {
+  if (busy) return;
+  var pdfs = Array.prototype.filter.call(files, isPdf);
+  if (!pdfs.length) {
+    $("error").hidden = false;
+    $("error").innerHTML = "<strong>No PDFs found there.</strong> Choose a folder that holds prospectus PDFs.";
+    return;
+  }
+  if (pdfs.length === 1 && !fromFolder) { handle(pdfs[0]); return; }
+  pdfs.sort(function (a, b) { return pathOf(a).localeCompare(pathOf(b), undefined, { numeric: true }); });
+  busy = true;
+  entries = pdfs.map(function (f) { return { file: f.name }; });
+  $("error").hidden = true;
+  show($("out"), false);
+  show($("status"), true);
+  show($("mx"), true);
+  setNote("");
+  renderMatrix();
+  loadXlsx().catch(function () {});   // fetch it while the PDFs are read, so a click saves at once
+  var i = 0;
+  function next() {
+    if (i >= pdfs.length) {
+      show($("status"), false);
+      busy = false;
+      renderMatrix();
+      return;
+    }
+    var f = pdfs[i], e = entries[i];
+    $("statustext").textContent = "File " + (i + 1) + " of " + pdfs.length + ": " + f.name;
+    $("fill").style.width = Math.round(i / pdfs.length * 100) + "%";
+    readPdf(f, function (p, n) {
+      $("statustext").textContent = "File " + (i + 1) + " of " + pdfs.length + ": " + f.name +
+        " (page " + p + " of " + n + ")";
+      $("fill").style.width = Math.round((i + p / n) / pdfs.length * 100) + "%";
+    }).then(function (r) {
+      e.result = r.result;
+      e.title = r.result.prospectus.title;
+    }).catch(function (err) {
+      e.error = err && err.message ? err.message : String(err);
+    }).then(function () {
+      i++;
+      renderMatrix();
+      setTimeout(next, 0);
+    });
+  }
+  next();
+}
+
+/* Exports. A download needs the viewer's say-so; copying always works. */
+function stamp() {
+  var d = new Date();
+  return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+}
+function table() { return [HEAD].concat(matrixRows().map(function (r) { return r.cells; })); }
+function csvCell(v) { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function setNote(t) { $("mxnote").textContent = t; }
+
+var downloads = null;
+// SheetJS 0.18.5, served beside the page (portal.html) or from cdnjs as a fallback.
+var XLSX_URL = window.XLSX_LOCAL || "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise(function (ok, fail) {
+    var sc = document.createElement("script");
+    sc.src = XLSX_URL;
+    sc.onload = function () { ok(window.XLSX); };
+    sc.onerror = function () { fail(new Error("Could not load the Excel writer")); };
+    document.head.appendChild(sc);
+  });
+}
+function saveFile(name, data) {
+  if (!downloads) return;
+  downloads.save({ filename: name, data: data }).then(function () {
+    setNote("Saved " + name + ".");
+  }, function (err) {
+    var c = err && err.code;
+    setNote(c === "declined" ? "Download cancelled." : "Could not download (" + (c || "error") + "). Use Copy for Excel instead.");
+  });
+}
+$("dlcsv").addEventListener("click", function () {
+  saveFile("prospectus-matrix-" + stamp() + ".csv",
+           "﻿" + table().map(function (r) { return r.map(csvCell).join(","); }).join("\r\n"));
+});
+$("dlxlsx").addEventListener("click", function () {
+  loadXlsx().then(function (X) {
+    var ws = X.utils.aoa_to_sheet(table());
+    ws["!cols"] = [{ wch: 50 }, { wch: 48 }, { wch: 30 }, { wch: 36 }, { wch: 30 }];
+    var wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, ws, "Dealing terms");
+    saveFile("prospectus-matrix-" + stamp() + ".xlsx", new Uint8Array(X.write(wb, { bookType: "xlsx", type: "array" })));
+  }).catch(function (e) { setNote(e.message + ". Use Copy for Excel instead."); });
+});
+$("copytsv").addEventListener("click", function () {
+  var tsv = table().map(function (r) {
+    return r.map(function (v) { return String(v).replace(/[\t\r\n]+/g, " "); }).join("\t");
+  }).join("\n");
+  navigator.clipboard.writeText(tsv).then(function () {
+    setNote("Copied. Paste into cell A1 of a spreadsheet.");
+  }, function () { setNote("Your browser blocked copying here."); });
+});
+if (window.claude && window.claude.use) {
+  window.claude.use("downloads").then(function (d) {
+    downloads = d;
+    if (d) { $("dlxlsx").hidden = false; $("dlcsv").hidden = false; }
+  }, function () {});
+}
+
+/* A dropped folder: walk it for files, keeping each file's folder path. */
+function walk(entry, prefix, out) {
+  return new Promise(function (ok) {
+    if (entry.isFile) {
+      entry.file(function (f) { try { f.relPath = prefix + f.name; } catch (_) {} out.push(f); ok(); }, function () { ok(); });
+    } else if (entry.isDirectory) {
+      var reader = entry.createReader(), kids = [];
+      (function more() {
+        reader.readEntries(function (batch) {
+          if (!batch.length) {
+            Promise.all(kids.map(function (c) { return walk(c, prefix + entry.name + "/", out); })).then(function () { ok(); });
+          } else { kids = kids.concat(Array.prototype.slice.call(batch)); more(); }
+        }, function () { ok(); });
+      })();
+    } else ok();
+  });
+}
+
+$("browse").addEventListener("click", function () { $("file").click(); });
+$("browsedir").addEventListener("click", function () { $("dir").click(); });
+$("file").addEventListener("change", function (e) {
+  var fs = e.target.files;
+  if (fs.length === 1) handle(fs[0]); else if (fs.length > 1) handleMany(fs, false);
+  e.target.value = "";
+});
+$("dir").addEventListener("change", function (e) { handleMany(e.target.files, true); e.target.value = ""; });
+
+var drop = $("drop");
+["dragenter", "dragover"].forEach(function (ev) {
+  drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); });
+});
+["dragleave", "drop"].forEach(function (ev) {
+  drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); });
+});
+drop.addEventListener("drop", function (e) {
+  var dt = e.dataTransfer;
+  if (!dt || busy) return;
+  var items = dt.items ? Array.prototype.slice.call(dt.items) : [];
+  var ents = items.map(function (it) { return it.webkitGetAsEntry ? it.webkitGetAsEntry() : null; })
+                  .filter(Boolean);
+  if (ents.some(function (x) { return x.isDirectory; })) {
+    var out = [];
+    Promise.all(ents.map(function (x) { return walk(x, "", out); })).then(function () { handleMany(out, true); });
+    return;
+  }
+  var fs = dt.files;
+  if (fs && fs.length === 1 && isPdf(fs[0])) handle(fs[0]);
+  else if (fs && fs.length > 1) handleMany(fs, true);
+});
+})();
+</script>

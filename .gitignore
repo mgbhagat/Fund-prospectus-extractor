@@ -1,0 +1,8 @@
+# Third-party fund prospectuses and their text are not redistributed.
+test-fixtures/*
+!test-fixtures/README.md
+node_modules
+__pycache__/
+.pytest_cache/
+.DS_Store
+*.pyc
