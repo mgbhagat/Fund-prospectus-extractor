@@ -25,7 +25,7 @@ This tool turns fund prospectuses into a clear table of each fund's dealing term
 
 ## 1. Open the app
 
-Open the [live demo](https://mgbhagat.github.io/Fund-prospectus-extractor/site/) in Chrome, Edge, Safari or Firefox. There's nothing to install and no sign-in.
+Open the [live demo](https://mgbhagat.github.io/Fund-prospectus-extractor/) in Chrome, Edge, Safari or Firefox. There's nothing to install and no sign-in.
 
 > **Running it yourself:** from the repository folder, run `python3 -m http.server 8000`, then open <http://localhost:8000/site/>.
 

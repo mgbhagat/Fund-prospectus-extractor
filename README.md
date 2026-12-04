@@ -33,7 +33,7 @@ Today these terms are usually read out of the prospectus by hand. A prospectus c
 
 **New here? Start with the illustrated [User Guide](docs/USER_GUIDE.md).**
 
-- **Live demo:** https://mgbhagat.github.io/Fund-prospectus-extractor/site/ (served by GitHub Pages; works with any text-based fund prospectus PDF).
+- **Live demo:** https://mgbhagat.github.io/Fund-prospectus-extractor/ (served by GitHub Pages; works with any text-based fund prospectus PDF).
 - **Locally:** from the repository root, run `python3 -m http.server 8000` and open http://localhost:8000/site/. Use any public fund prospectus PDF.
 
 ## How it works
