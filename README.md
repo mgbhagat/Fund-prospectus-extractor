@@ -58,7 +58,7 @@ Deterministic rules were chosen over a language model at run time on purpose. Re
 | Suite | What it covers | Result |
 |---|---|---|
 | `app/test_engine.js` | 50 regression checks on 14 real prospectuses (US 1940 Act, UK OEIC, Luxembourg SICAV, Singapore), plus 4 "blind" prospectuses never used to write the rules | 50 / 50 pass |
-| `app/test_ui.cjs` | 24 browser checks (Playwright, Chromium): single PDF, folder matrix layout, Excel/CSV/copy export, unreadable files, phone-size screens, and that no document data leaves the page | 24 / 24 pass |
+| `app/test_ui.cjs` | 25 browser checks (Playwright, Chromium): single PDF, folder matrix layout, Excel/CSV/copy export (in Claude and on a plain web page), unreadable files, phone-size screens, and that no document data leaves the page | 25 / 25 pass |
 | `prototype/test_spike.py` | 7 checks of the AI prototype: page shortlist, trimmed-page to original-page mapping, citation verifier | 7 / 7 pass |
 
 The full **requirements traceability matrix** is in [`docs/requirements-traceability-matrix.xlsx`](docs/requirements-traceability-matrix.xlsx). It traces 38 requirements to their code and tests. 31 are fully covered. The other 7 are listed openly, together with their known gaps.

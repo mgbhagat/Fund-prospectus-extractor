@@ -507,8 +507,19 @@ function loadXlsx() {
     document.head.appendChild(sc);
   });
 }
+/* Outside Claude (e.g. GitHub Pages) the browser's own download is used. */
+function plainDownload(name, data) {
+  var type = /\.csv$/i.test(name) ? "text/csv;charset=utf-8"
+           : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  var url = URL.createObjectURL(new Blob([data], { type: type }));
+  var a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  setNote("Saved " + name + " to your downloads.");
+}
 function saveFile(name, data) {
-  if (!downloads) return;
+  if (!downloads) { plainDownload(name, data); return; }
   downloads.save({ filename: name, data: data }).then(function () {
     setNote("Saved " + name + ".");
   }, function (err) {
@@ -538,10 +549,14 @@ $("copytsv").addEventListener("click", function () {
   }, function () { setNote("Your browser blocked copying here."); });
 });
 if (window.claude && window.claude.use) {
+  // Inside Claude: downloads go through the viewer, and only when it allows them.
   window.claude.use("downloads").then(function (d) {
     downloads = d;
     if (d) { $("dlxlsx").hidden = false; $("dlcsv").hidden = false; }
   }, function () {});
+} else {
+  // A normal web page (GitHub Pages, a local server): the browser downloads directly.
+  $("dlxlsx").hidden = false; $("dlcsv").hidden = false;
 }
 
 /* A dropped folder: walk it for files, keeping each file's folder path. */

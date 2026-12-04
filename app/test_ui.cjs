@@ -21,7 +21,7 @@ const MOCK = () => { window.claude = { use: n => Promise.resolve(n === 'download
   const URL = 'http://127.0.0.1:' + srv.address().port + '/index.html';
   const b = await chromium.launch();
   async function page(opts = {}) {
-    const ctx = await b.newContext({ viewport: opts.viewport || { width: 1200, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const ctx = await b.newContext({ viewport: opts.viewport || { width: 1200, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true });
     const p = await ctx.newPage(); p.errs = []; p.reqs = [];
     p.on('pageerror', e => p.errs.push(e.message));
     p.on('request', q => p.reqs.push(q.url()));
@@ -143,9 +143,24 @@ const MOCK = () => { window.claude = { use: n => Promise.resolve(n === 'download
   await p.context().close();
 
   p = await page({ mock: false });
-  await check('UI-23', 'Where downloads are not allowed, the download buttons hide and Copy for Excel remains', async () => {
+  await p.addInitScript(() => { window.claude = { use: () => Promise.resolve(null) }; }); await p.reload();
+  await check('UI-23', 'Inside a Claude viewer that does not allow downloads, the download buttons hide and Copy for Excel remains', async () => {
     await p.setInputFiles('#file', [path.join(FIX, 'folder/sample-blackrock.pdf'), path.join(FIX, 'folder/sub/blk-exchange.pdf')]); await mxDone(p);
+    await p.waitForTimeout(300);
     const v = await p.evaluate(() => ['dlxlsx', 'dlcsv', 'copytsv'].map(i => !document.getElementById(i).hidden)); assert(v.join() === 'false,false,true', v.join()); return 'Excel/CSV hidden, Copy shown';
+  });
+  await p.context().close();
+
+  p = await page({ mock: false });
+  await check('UI-25', 'On a normal web page (e.g. GitHub Pages) Download Excel and CSV save files through the browser', async () => {
+    await p.setInputFiles('#file', [path.join(FIX, 'folder/sample-blackrock.pdf'), path.join(FIX, 'folder/sub/blk-exchange.pdf')]); await mxDone(p);
+    const [dx] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#dlxlsx')]);
+    const [dc] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), p.click('#dlcsv')]);
+    const xp = await dx.path(), cp = await dc.path();
+    const head = fs.readFileSync(xp).slice(0, 2).toString(), csv = fs.readFileSync(cp, 'utf8');
+    assert(/\.xlsx$/.test(dx.suggestedFilename()) && head === 'PK', 'xlsx ' + dx.suggestedFilename() + ' ' + head);
+    assert(/\.csv$/.test(dc.suggestedFilename()) && csv.split('\r\n').length === 5, 'csv rows ' + csv.split('\r\n').length);
+    return dx.suggestedFilename() + ' (valid zip) and ' + dc.suggestedFilename() + ' (5 rows)';
   });
   await p.context().close();
 
