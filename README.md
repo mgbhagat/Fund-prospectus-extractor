@@ -31,6 +31,8 @@ Today these terms are usually read out of the prospectus by hand. A prospectus c
 
 ## Try it
 
+**New here? Start with the illustrated [User Guide](docs/USER_GUIDE.md).**
+
 - **Live demo:** https://mgbhagat.github.io/Fund-prospectus-extractor/site/ (served by GitHub Pages; works with any text-based fund prospectus PDF).
 - **Locally:** from the repository root, run `python3 -m http.server 8000` and open http://localhost:8000/site/. Use any public fund prospectus PDF.
 
@@ -96,7 +98,7 @@ app/          engine.js (rules), portal.html (UI), tests, pdftext.mjs (pdf.js te
 site/         ready-to-serve static build (vendored pdf.js 3.11.174 and SheetJS 0.18.5)
 prototype/    Claude API experiment with page-citation verification (Python)
 tools/        fixture extraction scripts, build-site.sh
-docs/         screenshots, requirements traceability matrix
+docs/         USER_GUIDE.md (illustrated), screenshots, requirements traceability matrix
 test-fixtures/  (not distributed) prospectus PDFs and their extracted text
 ```
 
