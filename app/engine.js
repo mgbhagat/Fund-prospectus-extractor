@@ -29,7 +29,7 @@ var DURATION = new RegExp(
   "[Dd]ays?\\b", "gi");
 
 // A sentence only counts when it is about paying for or being paid for SHARES.
-var TRIGGER = /\b(redemption proceeds|redemption monies|redemption payment|sale proceeds|proceeds of (?:the )?redemption|subscription monies|purchase monies|application monies|payment for shares|redemption check|allotment of shares|monies will be paid|proceeds (?:will|are|typically)|will be sent|will be paid|must be paid|will be due|payment of (?:the )?(?:sale|redemption)|will be transferred|will be remitted|will be (?:des|dis)patched|returned to shareholders|due date for payment)\b/i;
+var TRIGGER = /\b(redemption proceeds|redemption monies|redemption payments?|sale proceeds|proceeds of (?:the )?redemption|subscription monies|purchase monies|application monies|payment for shares|redemption check|allotment of shares|monies will be paid|proceeds (?:will|are|typically)|will be sent|will be paid|must be paid|will be due|payment of (?:the )?(?:sale|redemption)|will be transferred|will be remitted|will be (?:des|dis)patched|will (?:normally|usually|generally|typically) be (?:paid|sent|made|transferred|remitted|(?:des|dis)patched)|returned to shareholders|due date for payment)\b/i;
 
 // Things that look like durations but are about something else entirely.
 var EXCLUDE = /\b(notice period|liquidation|winding up|term date|annual report|financial year|conversion of|complaint|cooling[- ]off|cancellation (?:rights|notice)|rejected|rejection|distribution(?:s)? (?:will|are) (?:paid|made)|dividend|interest will|days'? notice|notice period|exchange privilege|frequent trading|refunded|within 60 days of the purchase|minimum holding period)\b/i;
@@ -212,6 +212,10 @@ function tidyName(n) {
   // fund name. Cut everything up to the last such marker.
   t = t.replace(/^.*\b(?:Prospectus|Supplement|Summary|Reference Number|Impacted Fund|\d{4})\b[\s,.:]*/i, "");
   t = t.replace(/^[\s\u2022\u00b7*\-\u2013\u2014|]+/, "");
+  // "BlackRock Strategic Funds - BlackRock ESG Euro Bond Fund": umbrella, dash,
+  // sub-fund. Keep the sub-fund.
+  var dashed = t.split(/\s[\u2013\u2014]\s/);
+  if (dashed.length > 1 && /\b(?:Fund|Portfolio|ETF)$/.test(squash(dashed[dashed.length - 1]))) t = dashed[dashed.length - 1];
   // The capture can begin mid-way through the class header row ("A Class C
   // Class R Class R6 Advisor Class Franklin ..."), so strip an orphan leading
   // token too. Only short designators count as a class, or "Class Franklin"
@@ -264,13 +268,18 @@ function tickerNames(pageText) {
 }
 
 /** Bullets and standalone one-per-line lists. */
-function lineNames(pageText) {
+function lineNames(pageText, tableCols) {
   var lines = String(pageText).split("\n").map(function (l) { return l.replace(/\s+$/, ""); });
   var out = [], buf = "";
   for (var i = 0; i < lines.length; i++) {
     var raw = lines[i].trim();
     if (!raw) { buf = ""; continue; }
     var line = raw.replace(new RegExp("[ \\t]+" + TICKER_RUN + "$"), "");
+    // Contents pages end a fund line with its page number, and fund tables
+    // with columns such as base currency and fund type ("... Fund  USD  B").
+    // Only for multi-name list pages: on a cover a trailing number is noise.
+    if (tableCols) line = line.replace(/(?:\s+\.{2,})?\s+\d{1,4}$/, "")
+               .replace(/\s+(?:USD|EUR|GBP|JPY|CHF|SGD|HKD|AUD|CAD|CNH|CNY|SEK|NOK|DKK)(?:\s+[A-Z]{1,2})?$/, "");
     if (new RegExp(NAME_TAIL + "$").test(line)) {
       var cand = tidyName((buf ? buf + " " : "") + line);
       if (plausibleFund(cand)) out.push(cand);
@@ -376,7 +385,7 @@ function coverFunds(raw) {
   // report, which is worse than a wrong value because nothing signals it.
   if (cover.length < 2) {
     pages.forEach(function (pg) {
-      var names = lineNames(pg.body);
+      var names = lineNames(pg.body, true);
       if (names.length >= 4) cover = cover.concat(names);
     });
   }
@@ -579,7 +588,8 @@ var FIELD_SPECS = {
       /\b\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?)(?:\s*,?\s*\(?(?:Eastern|Pacific|Central|Singapore|Hong Kong(?: SAR)?|London|Luxembourg|Irish|Dublin|CET|GMT)\s*time\)?)?/i,
       // 24-hour clock, only with a time zone - a bare "18:00" is too ambiguous.
       /\b(?:[01]?\d|2[0-3])[:.][0-5]\d\s*(?:CET|CEST|GMT|BST|UTC|(?:Luxembourg|Irish|Dublin|UK|London|Singapore|Hong Kong)\s+time)\b/,
-      /\b12\s*noon\b/i,
+      // "12 noon Luxembourg time one Business Day prior to the Dealing Day"
+      /\b12\s*noon(?:\s*,?\s*\(?(?:Eastern|Pacific|Central|Singapore|Hong Kong(?: SAR)?|London|Luxembourg|Irish|Dublin|UK|CET|GMT)\s*time\)?)?(?:,?\s+(?:one|two|three|\d)\s+Business\s+Days?\s+(?:prior\s+to|before)\s+(?:the|their|each)?\s*(?:relevant\s+)?Dealing\s+Day)?/i,
       /\bnoon\b/i
     ],
     /* A sentence can carry several times ("received by 4.00 p.m. ... priced
@@ -637,18 +647,27 @@ function fundSections(buf, funds) {
   if (funds.length < 2) return [];
   var byName = {};
   funds.forEach(function (f) { byName[f.name.toLowerCase()] = f.name; });
-  var heads = [], re = /[^\n]*/g, m;
-  while ((m = re.exec(buf)) !== null) {
-    if (m[0] === "" && re.lastIndex === m.index) re.lastIndex++;
-    var line = squash(m[0]);
-    if (!line || line.length > 160) continue;
-    var key = line.toLowerCase();
-    var hit = byName[key];
+  var heads = [], re = /[^\n]*/g, m, prevLine = null;
+  function lookup(line) {
+    var hit = byName[line.toLowerCase()];
     if (!hit) {
       var dash = line.match(/^.{3,80}?\s[\u2013\u2014-]\s+(.+)$/);
       if (dash) hit = byName[dash[1].toLowerCase()];
     }
+    return hit;
+  }
+  while ((m = re.exec(buf)) !== null) {
+    if (m[0] === "" && re.lastIndex === m.index) { re.lastIndex++; continue; }
+    var line = squash(m[0]);
+    if (!line || line.length > 160) { prevLine = null; continue; }
+    var hit = lookup(line);
+    // A heading set in two lines: "BlackRock" / "ESG Euro Bond Fund".
+    if (!hit && prevLine && (prevLine.text.length <= 40 || (prevLine.text.length <= 90 && /\s[\u2013\u2014]\s/.test(prevLine.text)))) {
+      hit = lookup(prevLine.text + " " + line);
+      if (hit) { heads.push({ at: prevLine.at, fund: hit }); prevLine = null; continue; }
+    }
     if (hit) heads.push({ at: m.index, fund: hit });
+    prevLine = { text: line, at: m.index };
   }
   // Collapse repeats of the same fund (running page headers) into one heading.
   var runs = [];
@@ -658,6 +677,11 @@ function fundSections(buf, funds) {
     runs.push(h);
   });
   var out = [];
+  // Sections only mean something when the document is laid out that way: a
+  // fund name standing alone on a line here and there is a list or a caption.
+  var distinct = Object.create(null);
+  runs.forEach(function (h) { distinct[h.fund] = 1; });
+  if (Object.keys(distinct).length < Math.max(3, Math.ceil(funds.length / 2))) return [];
   runs.forEach(function (h, i) {
     var prev = runs[i - 1], next = runs[i + 1];
     if (prev && h.at - prev.at < SECTION_GAP) return;
@@ -823,9 +847,27 @@ function prospectusInfo(raw) {
     m = head.match(/(?:Prospectus|PROSPECTUS)\s+([A-Z][A-Za-z&.,'’\- ]{8,90}?(?:Funds?|Trust|plc|SICAV|Portfolios))/);
     if (m) title = squash(m[1]);
   }
+  if (!title) {
+    // All-capitals covers: "PROSPECTUS BLACKROCK STRATEGIC FUNDS".
+    m = head.match(/PROSPECTUS\s+([A-Z][A-Z&.,'\u2019\- ]{6,80}?\b(?:FUNDS?|TRUST|PLC|SICAV|ICAV|PORTFOLIOS))\b/);
+    if (m) title = squash(m[1]).toLowerCase().replace(/\b([a-z])/g, function (c) { return c.toUpperCase(); })
+                                 .replace(/\b(Plc|Sicav|Icav)\b/g, function (w) { return w === "Plc" ? "plc" : w.toUpperCase(); });
+    // Prefer the document's own mixed-case spelling ("BlackRock", not "Blackrock").
+    if (title) {
+      var spell = (squash(stripPageMarks(String(raw).slice(0, 40000)))
+        .match(new RegExp("\\b" + escapeRe(title).replace(/\\? /g, "\\s+") + "\\b", "gi")) || [])
+        .filter(function (x) { return x !== x.toUpperCase(); });
+      if (spell.length) title = squash(spell[0]);
+    }
+  }
   var date = head.match(/\b(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})\b/i)
-          || head.match(/\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})\b/i);
+          || head.match(/\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})\b/i)
+          || head.match(/\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})\b/i);
+  // Some covers are only a logo and a date; the legal form is a few pages in.
+  var early = squash(stripPageMarks(String(raw).slice(0, 40000)));
   var juris = /Luxembourg|SICAV|UCITS/i.test(head) ? "UCITS / Luxembourg"
+            : !/\bACD\b|OEIC|Investment Company Act/i.test(head) &&
+              /soci[e\u00e9]t[e\u00e9] d.investissement [a\u00e0] capital variable|\bSICAV\b|Grand Duchy of Luxembourg/i.test(early) ? "UCITS / Luxembourg"
             : /\bACD\b|OEIC|Open-Ended Investment Company|FCA/i.test(head) ? "UK OEIC"
             : /Singapore/i.test(head) ? "Singapore"
             : "US (1940 Act)";

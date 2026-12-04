@@ -297,5 +297,29 @@ if (!haveBlind) {
   });
 }
 
+// BlackRock Strategic Funds (Luxembourg SICAV): settlement worded as
+// "redemption payments will normally be despatched ... on the third Business Day".
+if (fs.existsSync(path.join(DIR, "blackrock-strategic-funds-prospectus-en.txt"))) {
+  const bsf = E.analyse(read("blackrock-strategic-funds-prospectus-en"));
+  check("BSF: settlement 'payments will normally be despatched' is found (3 business days, p.60)", () => {
+    const vals = bsf.redemption.rows.map(r => r.value + " p." + r.page);
+    if (!vals.length || vals.some(v => v !== "3 business days p.60")) throw new Error(JSON.stringify(vals.slice(0, 3)));
+  });
+  check("BSF: all 32 sub-funds are listed from the contents pages", () => {
+    eq(bsf.funds.length, 32, "fund count");
+  });
+  check("BSF: title and jurisdiction from an all-caps cover", () => {
+    eq(bsf.prospectus.title, "BlackRock Strategic Funds", "title");
+    eq(bsf.prospectus.jurisdiction, "UCITS / Luxembourg", "jurisdiction");
+  });
+  check("BSF: a heading split over two lines still opens its fund section", () => {
+    const row = n => bsf.cutoff.rows.find(r => r.fund === n);
+    const ap = row("BlackRock Systematic Asia Pacific Equity Absolute Return Fund");
+    if (!ap || !/one Business Day prior/.test(ap.value) || ap.basis.indexOf("stated") !== 0) throw new Error(JSON.stringify(ap));
+    const gr = row("BlackRock Global Real Asset Securities Fund");
+    if (!gr || /prior/.test(gr.value)) throw new Error(JSON.stringify(gr));
+  });
+}
+
 console.log("\n" + (failures ? failures + " FAILED" : "all checks passed"));
 process.exit(failures ? 1 : 0);

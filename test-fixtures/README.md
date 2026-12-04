@@ -20,4 +20,6 @@ node tools/extract_all.mjs   # -> test-fixtures/js
 node tools/blind.mjs         # -> test-fixtures/js_blind
 ```
 
+The BlackRock Strategic Funds checks run only when `test-fixtures/js/blackrock-strategic-funds-prospectus-en.txt` exists (extract it with `node app/pdftext.mjs <pdf> <txt>`); otherwise they are skipped.
+
 Set `PROSPECTUS_FIXTURES` (engine tests) or `PROSPECTUS_PDFS` (prototype tests) to use a different location. Without fixtures, the test suites report "skipped" instead of failing.
