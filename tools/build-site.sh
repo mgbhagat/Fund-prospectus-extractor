@@ -13,4 +13,11 @@ sed -i.bak \
   -e 's#https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js#pdf.min.js#' \
   -e 's#"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"#"pdf.worker.min.js"#' \
   site/index.html && rm site/index.html.bak
+# Cache-busting: browsers and GitHub Pages cache engine.js, so a new rule set would
+# not reach someone who opened the page before. Reference it by content hash and
+# show that version on the page so a user can tell which rules ran.
+V=$(sha1sum site/engine.js | cut -c1-8)
+sed -i -e "s#<script src=\"engine.js\"></script>#<script src=\"engine.js?v=$V\"></script>#" \
+  -e "s#sample prospectuses\. <b>#sample prospectuses (rules version $V). <b>#" site/index.html
+grep -q "engine.js?v=$V" site/index.html
 echo "site/ rebuilt. pdf.min.js, pdf.worker.min.js (pdfjs-dist 3.11.174) and xlsx.full.min.js (SheetJS 0.18.5) are vendored."

@@ -321,5 +321,24 @@ if (fs.existsSync(path.join(DIR, "blackrock-strategic-funds-prospectus-en.txt"))
   });
 }
 
+// Settlement wording varies by fund house; these synthetic sentences need no fixture.
+[
+  ["Redemption payments will normally be despatched on the third Business Day following the relevant Dealing Day.", "3 business days"],
+  ["Redemption proceeds will be credited to the shareholder's account three Business Days after the relevant Dealing Day.", "3 business days"],
+  ["Payment of redemption monies shall normally be remitted within five (5) Business Days of the Dealing Day.", "5 business days"],
+  ["Sale proceeds are usually paid two business days following the Valuation Day.", "2 business days"],
+  ["Redemption monies are generally wired to the investor on the fourth Business Day after the Dealing Day.", "4 business days"],
+  ["Settlement for redemptions is T+2.", "2 business days"]
+].forEach(([text, want]) => {
+  check("settlement wording: " + text.slice(0, 55) + "...", () => {
+    const r = E.analyse("<<<PAGE 1>>>\nAlpha Fund Prospectus\n" + text + "\n");
+    eq((r.redemption.rows[0] || {}).value, want, "value");
+  });
+});
+check("a contract-note timing sentence is not a settlement period", () => {
+  const r = E.analyse("<<<PAGE 1>>>\nAlpha Fund Prospectus\nA contract note will normally be sent to Shareholders within 2 Business Days of the relevant Dealing Day.\n");
+  eq((r.redemption.rows[0] || {}).value || null, null, "value");
+});
+
 console.log("\n" + (failures ? failures + " FAILED" : "all checks passed"));
 process.exit(failures ? 1 : 0);

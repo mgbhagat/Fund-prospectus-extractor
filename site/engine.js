@@ -29,13 +29,27 @@ var DURATION = new RegExp(
   "[Dd]ays?\\b", "gi");
 
 // A sentence only counts when it is about paying for or being paid for SHARES.
-var TRIGGER = /\b(redemption proceeds|redemption monies|redemption payments?|sale proceeds|proceeds of (?:the )?redemption|subscription monies|purchase monies|application monies|payment for shares|redemption check|allotment of shares|monies will be paid|proceeds (?:will|are|typically)|will be sent|will be paid|must be paid|will be due|payment of (?:the )?(?:sale|redemption)|will be transferred|will be remitted|will be (?:des|dis)patched|will (?:normally|usually|generally|typically) be (?:paid|sent|made|transferred|remitted|(?:des|dis)patched)|returned to shareholders|due date for payment)\b/i;
+// Settlement is worded many ways, so the trigger is built from a vocabulary rather
+// than fixed phrases: a payment noun ("redemption proceeds", "sale monies",
+// "settlement") or a modal + payment verb ("will normally be despatched",
+// "shall be credited", "are usually remitted"), or a T+n convention.
+var PAY_NOUN = "(?:redemption|repurchase|sale|subscription|purchase|application|settlement|realisation|realization)\\s+(?:proceeds|monies|moneys|money|payments?|amounts?|price|consideration|cash)";
+var PAY_VERB = "(?:paid|sent|made|transferred|remitted|(?:des|dis)patched|credited|wired|settled|released|disbursed|forwarded|effected|received|due|payable|available|mailed|returned)";
+var TRIGGER = new RegExp("\\b(?:" + [
+  PAY_NOUN,
+  "proceeds of (?:the |any |such )?(?:redemption|repurchase|sale|realisation)",
+  "redemption check", "allotment of shares", "payment for (?:the )?shares", "payment of (?:the )?(?:sale|redemption|subscription)",
+  "proceeds (?:will|are|shall|typically|normally|usually|generally)",
+  "(?:will|shall|must|are|is|should|may)(?: (?:normally|usually|generally|typically|ordinarily|then|only))?(?: be)? " + PAY_VERB,
+  "settle(?:d|ment)? (?:on|within|by|at)", "settlement (?:period|date|cycle|will|shall|is|takes place|occurs)",
+  "T\\s*\\+\\s*\\d", "returned to shareholders", "due date for payment"
+].join("|") + ")\\b", "i");
 
 // Things that look like durations but are about something else entirely.
-var EXCLUDE = /\b(notice period|liquidation|winding up|term date|annual report|financial year|conversion of|complaint|cooling[- ]off|cancellation (?:rights|notice)|rejected|rejection|distribution(?:s)? (?:will|are) (?:paid|made)|dividend|interest will|days'? notice|notice period|exchange privilege|frequent trading|refunded|within 60 days of the purchase|minimum holding period)\b/i;
+var EXCLUDE = /\b(contract notes?|confirmation notes?|written confirmation|confirmations? of (?:the )?(?:trade|transaction|ownership)|statements? of account|notice period|liquidation|winding up|term date|annual report|financial year|conversion of|complaint|cooling[- ]off|cancellation (?:rights|notice)|rejected|rejection|distribution(?:s)? (?:will|are) (?:paid|made)|dividend|interest will|days'? notice|notice period|exchange privilege|frequent trading|refunded|within 60 days of the purchase|minimum holding period)\b/i;
 
-var REDEEM = /\b(redemption|redeem|redeeming|sale proceeds|shares sold|sell shares|request to sell|sale of shares|disposal)\b/i;
-var SUBSCRIBE = /\b(subscription|subscribe|purchase monies|application monies|allotment|request to buy|purchase of shares|buy shares)\b/i;
+var REDEEM = /\b(redemptions?|redeem|redeeming|sale proceeds|shares sold|sell shares|request to sell|sale of shares|disposal)\b/i;
+var SUBSCRIBE = /\b(subscriptions?|subscribe|purchase monies|application monies|allotment|request to buy|purchase of shares|buy shares)\b/i;
 
 // Phrases that are generic references, not the name of a fund.
 var NAME_NOISE = /\b(investment|objective|policy|management|details|annual|article|class|shares|distribution|cancellation|key|facts|total|valuation|performance|risk|charge|expense|benchmark|index provider|sub-? ?fund s|master|feeder|target|umbrella|relevant|applicable|each|other|certain|such|respective|above|below|following|general|further|new|pricing|purchase|redemption|sale|eligible|international monetary|money market|chief|officer|head of|global fund$|trustee|board|adviser|advisor|custodian|depositary|registrar|auditor|compensation|reporting|regulations|protection|guarantee|resolution)\b/i;
@@ -146,6 +160,24 @@ function parseDurations(sentence) {
       raw: squash(m[0])
     });
   }
+  // "three Business Days after/following the Dealing Day", "T+3".
+  var AFTER = new RegExp("\\b(?:the\\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|fourteen|first|second|third|fourth|fifth|sixth|seventh|tenth|\\d{1,2})\\s*(?:\\(\\s*(\\d{1,2})\\s*\\)\\s*)?((?:Luxembourg|Singapore|Hong Kong|Irish|UK|U\\.S\\.|US)\\s+)?(Business|Dealing|working|bank|calendar|clear)?\\s*[Dd]ays?\\s+(?:after|following|from|subsequent to|of)\\s+(?:the\\s+)?(?:relevant\\s+|applicable\\s+)?(?:Dealing|Valuation|Trade|Redemption|Transaction|Settlement)\\s+(?:Day|Date|Point)", "gi");
+  var seen = found.map(function (f) { return sentence.indexOf(f.raw); });
+  while ((m = AFTER.exec(sentence)) !== null) {
+    var w = m[1].toLowerCase();
+    var k = /^\d+$/.test(w) ? parseInt(w, 10) : (m[2] ? parseInt(m[2], 10) : WORD_NUM[w]);
+    if (!k) continue;
+    if (found.some(function (f) { var at = sentence.indexOf(f.raw); return at <= m.index + m[0].length && at + f.raw.length >= m.index; })) continue;
+    var u = /clear/i.test(m[4] || "") ? "Business" : squash((m[3] || "") + (m[4] || ""));
+    found.push({ qualifier: "after", n: k,
+      unit: /business/i.test(u) ? u : /dealing|working|bank/i.test(u) ? u : "calendar",
+      next: false, raw: squash(m[0]) });
+  }
+  var TPLUS = /\bT\s*\+\s*(\d{1,2})\b/g;
+  while ((m = TPLUS.exec(sentence)) !== null) {
+    found.push({ qualifier: "t+", n: parseInt(m[1], 10), unit: "Business", next: false, raw: m[0] });
+  }
+  found.sort(function (a, b) { return sentence.indexOf(a.raw) - sentence.indexOf(b.raw); });
   return found;
 }
 
