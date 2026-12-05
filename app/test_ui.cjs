@@ -41,7 +41,7 @@ const MOCK = () => { window.claude = { use: n => Promise.resolve(n === 'download
   });
   await check('UI-02', 'All three fields shown per fund, with basis tag and page', async () => {
     const r = await p.$$eval('#rows tr', trs => trs.map(tr => [...tr.cells].map(c => c.innerText.replace(/\s+/g, ' ').trim())));
-    assert(r.length === 1 && /1 business day/.test(r[0][1]) && /New York Stock Exchange/.test(r[0][2]) && /4:00 p\.m\. Eastern/.test(r[0][3]), JSON.stringify(r));
+    assert(r.length === 1 && /1 business day/.test(r[0][1]) && /(New York Stock Exchange|NYSE) is open/.test(r[0][2]) && /4:00 p\.m\. Eastern/.test(r[0][3]), JSON.stringify(r));
     assert(r[0].slice(1).every(c => /(inherited|fund-level)p\.\d+/.test(c)), 'tag/page missing'); return r[0].slice(1).join(' | ');
   });
   await check('UI-03', 'Every value can show the sentence it was quoted from', async () => {

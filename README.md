@@ -57,7 +57,7 @@ Deterministic rules were chosen over a language model at run time on purpose. Re
 
 | Suite | What it covers | Result |
 |---|---|---|
-| `app/test_engine.js` | 61 regression checks on 15 real prospectuses (US 1940 Act, UK OEIC, Luxembourg SICAV, Singapore), plus 4 "blind" prospectuses never used to write the rules | 61 / 61 pass |
+| `app/test_engine.js` | 113 regression checks: 16 real prospectuses (US 1940 Act, UK OEIC, UK unit trust, Luxembourg SICAV, Irish ICAV, Singapore), 4 "blind" prospectuses never used to write the rules, and a corpus of 49 phrasings from 16 fund managers ([research notes](docs/PHRASING_RESEARCH.md)) | 113 / 113 pass |
 | `app/test_ui.cjs` | 25 browser checks (Playwright, Chromium): single PDF, folder matrix layout, Excel/CSV/copy export (in Claude and on a plain web page), unreadable files, phone-size screens, and that no document data leaves the page | 25 / 25 pass |
 | `prototype/test_spike.py` | 7 checks of the AI prototype: page shortlist, trimmed-page to original-page mapping, citation verifier | 7 / 7 pass |
 

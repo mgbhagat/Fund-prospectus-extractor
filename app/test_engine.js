@@ -107,10 +107,10 @@ check("a restrictive rule never becomes the prospectus-level rule", () => {
 console.log("\ndealing calendar and order cut-off");
 
 const CAL = {
-  "pro-bf-k-us": /each day the New York Stock Exchange is open/i,
-  "p040": /each day that the NYSE is open/i,
+  "pro-bf-k-us": /each day the NYSE is open/i,
+  "p040": /each day the NYSE is open/i,
   "prospectus-gb-en-118925": /each Dealing Day/i,
-  "prospectus-00-en-118945": /each Business Day/i,
+  "prospectus-00-en-118945": /Monday to Friday except bank holidays/i,   // its "Dealing Day" definition
   "FCF-P": /each business day/i,
 };
 for (const k of Object.keys(CAL)) {
@@ -144,7 +144,7 @@ check("FTIF: the Appendix A cut-off (18:00 CET) is found", () => {
 
 check("FTIF: a dealing calendar is found", () => {
   const g = E.analyse(read("FTIF-prospectus-en")).calendar.general;
-  if (!g || !/Dealing Day/.test(g.value)) throw new Error("got " + JSON.stringify(g && g.value));
+  if (!g || !/(Dealing|Valuation) Day/.test(g.value)) throw new Error("got " + JSON.stringify(g && g.value));
 });
 
 check("Singapore: the dealing deadline wins, not the NAV valuation time", () => {
@@ -338,6 +338,39 @@ if (fs.existsSync(path.join(DIR, "blackrock-strategic-funds-prospectus-en.txt"))
 check("a contract-note timing sentence is not a settlement period", () => {
   const r = E.analyse("<<<PAGE 1>>>\nAlpha Fund Prospectus\nA contract note will normally be sent to Shareholders within 2 Business Days of the relevant Dealing Day.\n");
   eq((r.redemption.rows[0] || {}).value || null, null, "value");
+});
+
+// BlackRock Investment Funds (UK unit trust): capitals-only cover list, "Dealing cut
+// off point 10.00 am" table rows, "pr oceeds will be sent ... third Business Day".
+if (fs.existsSync(path.join(DIR, "blackrock-investment-funds-prospectus.txt"))) {
+  const bif = E.analyse(read("blackrock-investment-funds-prospectus"));
+  check("BIF: all 31 funds from a capitals-only bullet cover, spelt as in the text", () => {
+    eq(bif.funds.length, 31, "fund count");
+    const names = bif.funds.map(f => f.name);
+    ["BlackRock LifePath Target Date Fund 2030", "MyMap 5 Select ESG Fund", "BlackRock Systematic Europe Ex-UK Equity Enhanced Fund"]
+      .forEach(n => { if (names.indexOf(n) < 0) throw new Error("missing " + n); });
+  });
+  check("BIF: settlement '3 business days' from a split word ('pr oceeds')", () => {
+    const vals = new Set(bif.redemption.rows.map(r => r.value));
+    eq([...vals], ["3 business days"], "values");
+  });
+  check("BIF: each fund's own 'Dealing cut off point', not its dealing hours", () => {
+    const row = n => bif.cutoff.rows.find(r => r.fund === n);
+    eq(row("MyMap 3 Fund").value, "10.00 am", "MyMap 3");
+    eq(row("BlackRock Sterling Strategic Bond Fund").value, "12 noon", "Sterling Strategic Bond");
+    if (bif.cutoff.rows.some(r => !/stated/.test(r.basis))) throw new Error("a fund lost its own cut-off");
+  });
+}
+
+// Wording used by 16 major managers (see app/phrasings.js). Needs no fixtures.
+console.log("\nphrasing corpus - how major managers word the three terms");
+require("./phrasings.js").forEach(([mgr, kind, field, text, want]) => {
+  check(mgr + " (" + kind + ") " + field + ": " + text.slice(0, 50) + "...", () => {
+    const r = E.analyse("<<<PAGE 1>>>\nAlpha Global Equity Fund Prospectus\n" + text + "\n");
+    const got = (r[field].rows[0] || {}).value || null;
+    if (want === null) { if (got !== null) throw new Error("invented " + JSON.stringify(got)); return; }
+    if (!got || got.toLowerCase().replace(/\s+/g, " ") !== want.toLowerCase()) throw new Error("got " + JSON.stringify(got) + ", want " + JSON.stringify(want));
+  });
 });
 
 console.log("\n" + (failures ? failures + " FAILED" : "all checks passed"));

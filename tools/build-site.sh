@@ -18,6 +18,7 @@ sed -i.bak \
 # show that version on the page so a user can tell which rules ran.
 V=$(sha1sum site/engine.js | cut -c1-8)
 sed -i -e "s#<script src=\"engine.js\"></script>#<script src=\"engine.js?v=$V\"></script>#" \
-  -e "s#sample prospectuses\. <b>#sample prospectuses (rules version $V). <b>#" site/index.html
+  -e "s#<b>Nothing is sent anywhere</b>#(Rules version $V.) <b>Nothing is sent anywhere</b>#" site/index.html
+grep -q "Rules version $V" site/index.html
 grep -q "engine.js?v=$V" site/index.html
 echo "site/ rebuilt. pdf.min.js, pdf.worker.min.js (pdfjs-dist 3.11.174) and xlsx.full.min.js (SheetJS 0.18.5) are vendored."
